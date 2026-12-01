@@ -214,26 +214,28 @@
         <div class="chart-wrap"><canvas id="chartReqCumul" height="190"></canvas></div>
       </div>
     </div>
-    <div class="chart-row chart-row-2">
+    <div class="chart-row" style="grid-template-columns:1fr">
       <div class="chart-card">
         <div class="chart-header">
           <div>
-            <div class="chart-title">Week-on-Week</div>
-            <div class="chart-sub">Requests per week of month</div>
-          </div>
-          <span class="chart-badge">Bars</span>
-        </div>
-        <div class="chart-wrap"><canvas id="chartReqWeekly" height="200"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-header">
-          <div>
-            <div class="chart-title">Day-on-Day</div>
-            <div class="chart-sub">Requests per calendar day</div>
+            <div class="chart-title">Week-on-Week · Full Year</div>
+            <div class="chart-sub">Requests per week, Jan–Dec</div>
           </div>
           <span class="chart-badge">Line</span>
         </div>
-        <div class="chart-wrap"><canvas id="chartReqDaily" height="200"></canvas></div>
+        <div class="chart-wrap"><canvas id="chartReqWeekly" height="150"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-row" style="grid-template-columns:1fr">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Day-on-Day · Full Year</div>
+            <div class="chart-sub">Requests per day, Jan–Dec</div>
+          </div>
+          <span class="chart-badge">Line</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartReqDaily" height="150"></canvas></div>
       </div>
     </div>
 

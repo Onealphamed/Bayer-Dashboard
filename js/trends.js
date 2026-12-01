@@ -59,6 +59,32 @@ function monthlyTotals(year) {
 }
 function setTrendYear(val) { trendYear = parseInt(val); renderRequestTrends(); }
 
+// ── Full-year helpers (Jan 1 origin) for the whole-year week & day charts ──
+const MABB = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function daysInYear(y) { return ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? 366 : 365; }
+function dayOfYear(dt) { return Math.floor((dt - new Date(dt.getFullYear(), 0, 1)) / 86400000) + 1; }
+function dailySeries(year) {
+  const arr = new Array(daysInYear(year)).fill(0);
+  trendRows().forEach(r => { if (r.dt.getFullYear() === year) arr[dayOfYear(r.dt) - 1]++; });
+  return arr;
+}
+function weeklySeries(year) {
+  const arr = new Array(Math.ceil(daysInYear(year) / 7)).fill(0);
+  trendRows().forEach(r => { if (r.dt.getFullYear() === year) arr[Math.floor((dayOfYear(r.dt) - 1) / 7)]++; });
+  return arr;
+}
+// Month abbrev at each month's first week / first day, blank elsewhere.
+function weekYearLabels(year) {
+  const n = Math.ceil(daysInYear(year) / 7), out = []; let last = -1;
+  for (let i = 0; i < n; i++) { const m = new Date(year, 0, 1 + i * 7).getMonth(); out.push(m !== last ? MABB[m] : ''); last = m; }
+  return out;
+}
+function dayYearLabels(year) {
+  const n = daysInYear(year), out = [];
+  for (let i = 0; i < n; i++) { const d = new Date(year, 0, 1 + i); out.push(d.getDate() === 1 ? MABB[d.getMonth()] : ''); }
+  return out;
+}
+
 function setTrendMonth(which, val) { trendUserPicked = true; if (which === 'A') trendMonthA = val; else trendMonthB = val; renderRequestTrends(); }
 function setTrendTherapy(t, btn) {
   trendTherapy = t;
@@ -132,6 +158,15 @@ function renderRequestTrends() {
   const tt = ttStyle();
   const blue = COLORS.onco, slate = '#94A3B8';
 
+  // Year for the full-year charts (month-on-month, week & day), + its dropdown
+  const years = availableTrendYears();
+  if (years.length && (!trendYear || !years.includes(trendYear))) trendYear = years[years.length - 1];
+  const selY = document.getElementById('reqYear');
+  if (selY) selY.innerHTML = years.slice().reverse().map(y => `<option value="${y}"${y === trendYear ? ' selected' : ''}>${y}</option>`).join('');
+  const lblY = document.getElementById('reqYearLbl');
+  if (lblY) lblY.textContent = trendYear || '';
+  const prevYear = (trendYear && years.includes(trendYear - 1)) ? trendYear - 1 : null;
+
   destroyChart('chartReqCumul');
   charts.chartReqCumul = new Chart(document.getElementById('chartReqCumul'), {
     type: 'line',
@@ -146,49 +181,46 @@ function renderRequestTrends() {
                 y: { grid: { color: gridC() }, beginAtZero: true, ticks: { precision: 0 } } } }
   });
 
-  destroyChart('chartReqWeekly');
-  charts.chartReqWeekly = new Chart(document.getElementById('chartReqWeekly'), {
-    type: 'bar',
-    data: { labels: ['W1', 'W2', 'W3', 'W4', 'W5'], datasets: [
-      { label: labelA, data: weeklyFromDaily(dailyA), backgroundColor: blue,  borderRadius: 4 },
-      { label: labelB, data: weeklyFromDaily(dailyB), backgroundColor: slate, borderRadius: 4 },
-    ]},
-    options: { responsive: true, animation: { duration: 500 },
-      plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } }, tooltip: { ...tt } },
-      scales: { x: { grid: { display: false } }, y: { grid: { color: gridC() }, beginAtZero: true, ticks: { precision: 0 } } } }
-  });
-
-  destroyChart('chartReqDaily');
-  charts.chartReqDaily = new Chart(document.getElementById('chartReqDaily'), {
-    type: 'line',
-    data: { labels, datasets: [
-      { label: labelA, data: dailyA, borderColor: blue,  backgroundColor: 'rgba(0,58,143,0.06)', borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: .3, fill: false, spanGaps: false },
-      { label: labelB, data: dailyB, borderColor: slate, borderWidth: 1.8, borderDash: [4, 3], pointRadius: 0, pointHoverRadius: 4, tension: .3, fill: false, spanGaps: false },
-    ]},
-    options: { responsive: true, animation: { duration: 500 }, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
-        tooltip: { ...tt, callbacks: { title: it => 'Day ' + it[0].label } } },
-      scales: { x: { grid: { color: gridC() }, ticks: { maxTicksLimit: 16, font: { size: 10 } } },
-                y: { grid: { color: gridC() }, beginAtZero: true, ticks: { precision: 0 } } } }
-  });
-
-  // ── Month-on-month across a full year (Jan–Dec), prev year as reference line
-  const years = availableTrendYears();
+  // ── Week-on-week across the FULL YEAR (Jan–Dec), selected year + prior year
   if (years.length) {
-    if (!trendYear || !years.includes(trendYear)) trendYear = years[years.length - 1];
-    const selY = document.getElementById('reqYear');
-    if (selY) selY.innerHTML = years.slice().reverse().map(y => `<option value="${y}"${y === trendYear ? ' selected' : ''}>${y}</option>`).join('');
-    const lblY = document.getElementById('reqYearLbl');
-    if (lblY) lblY.textContent = trendYear;
-    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    destroyChart('chartReqWeekly');
+    charts.chartReqWeekly = new Chart(document.getElementById('chartReqWeekly'), {
+      type: 'line',
+      data: { labels: weekYearLabels(trendYear), datasets: [
+        { label: String(trendYear), data: weeklySeries(trendYear), borderColor: blue, backgroundColor: 'rgba(0,58,143,0.07)', borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: .3, fill: true },
+        ...(prevYear ? [{ label: String(prevYear), data: weeklySeries(prevYear), borderColor: slate, borderWidth: 1.8, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 4, tension: .3, fill: false }] : []),
+      ]},
+      options: { responsive: true, animation: { duration: 500 }, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
+          tooltip: { ...tt, callbacks: { title: it => 'Week ' + (it[0].dataIndex + 1) } } },
+        scales: { x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, font: { size: 9 } } },
+                  y: { grid: { color: gridC() }, beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+
+    // ── Day-on-day across the FULL YEAR (Jan 1 – Dec 31), selected + prior year
+    destroyChart('chartReqDaily');
+    charts.chartReqDaily = new Chart(document.getElementById('chartReqDaily'), {
+      type: 'line',
+      data: { labels: dayYearLabels(trendYear), datasets: [
+        { label: String(trendYear), data: dailySeries(trendYear), borderColor: blue, backgroundColor: 'rgba(0,58,143,0.05)', borderWidth: 1.6, pointRadius: 0, pointHoverRadius: 4, tension: .2, fill: true },
+        ...(prevYear ? [{ label: String(prevYear), data: dailySeries(prevYear), borderColor: slate, borderWidth: 1.3, borderDash: [4, 3], pointRadius: 0, pointHoverRadius: 4, tension: .2, fill: false }] : []),
+      ]},
+      options: { responsive: true, animation: { duration: 500 }, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
+          tooltip: { ...tt, callbacks: { title: it => new Date(trendYear, 0, 1 + it[0].dataIndex).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) } } },
+        scales: { x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, font: { size: 9 } } },
+                  y: { grid: { color: gridC() }, beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+
+    // ── Month-on-month across the full year (Jan–Dec), prior year as line
     const curY  = monthlyTotals(trendYear);
-    const prevY = years.includes(trendYear - 1) ? monthlyTotals(trendYear - 1) : null;
+    const prevY = prevYear ? monthlyTotals(prevYear) : null;
     destroyChart('chartReqYear');
     charts.chartReqYear = new Chart(document.getElementById('chartReqYear'), {
       type: 'bar',
-      data: { labels: MON, datasets: [
+      data: { labels: MABB, datasets: [
         { label: String(trendYear), data: curY, backgroundColor: blue, borderRadius: 4, order: 2 },
-        ...(prevY ? [{ type: 'line', label: String(trendYear - 1), data: prevY, borderColor: slate, borderWidth: 2, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 4, tension: .3, fill: false, order: 1 }] : []),
+        ...(prevY ? [{ type: 'line', label: String(prevYear), data: prevY, borderColor: slate, borderWidth: 2, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 4, tension: .3, fill: false, order: 1 }] : []),
       ]},
       options: { responsive: true, animation: { duration: 500 }, interaction: { mode: 'index', intersect: false },
         plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } }, tooltip: { ...tt } },
